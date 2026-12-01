@@ -1,15 +1,31 @@
 {
   "_scope": [
-    "Hills has almost no testable surface today, and this config says so rather",
-    "than hiding it behind a flattering number.",
-    "Unlike helios and hyperspace it carries no shared C++ core -- its logic is",
-    "Objective-C under 'Source Code', and all of it is either GL-coupled",
-    "(HeightField, Scene, SkyDome, HillsOpenGLView, MainController) or Cocoa UI",
-    "(PrefsController, URLTextField, HillsScreensaverView, main).",
-    "Camera.m is the one unit that is mostly arithmetic; it still includes",
-    "<OpenGL/glu.h> for a single gluLookAt in -apply, so OpenGL is linked and",
-    "any test must stay off that method until the port replaces it.",
-    "This list should grow as hills is ported."
+    "Hills carries no shared C++ core; its logic is Objective-C under",
+    "'Source Code'. What is in scope is the part that makes no drawing call:",
+    "the camera, the terrain mesh, the sky dome and the matrices they are",
+    "drawn with. That became true with hills#13, the first step of the Metal",
+    "port (ss-q1r), which moved all OpenGL out of these files -- so they are",
+    "measured from 2026-12-01, and the test binary no longer links OpenGL.",
+    "Scope grew from 105 lines (Camera.m alone) to 416, and the baseline was",
+    "reset deliberately when it did: the percentage moved from 94.29 to 94.23",
+    "while covered lines went from 99 to 392. That is a larger denominator,",
+    "not a regression, and it is the only reason the baseline was rewritten.",
+    "Two things this measurement does not see, both known:",
+    "It is compiled without ARC (cflags is empty) while the product is built",
+    "with it, so the two deallocs that free the mesh buffers cannot run here",
+    "and count as uncovered. Turning ARC on needs the drivers changed first:",
+    "they read a buffer after its owner's last use, which only manual",
+    "retain-release forgives. ss-q1r.3.",
+    "And HeightField.m's image lookup has two halves under #ifdef SCREENSAVER;",
+    "only the application's is compiled here, so the saver's is neither",
+    "covered nor counted.",
+    "Still outside: Scene.m, which is free of OpenGL but reads its settings",
+    "through prefix-header macros and the wall clock, and cannot be built",
+    "into the test binary until both are injected; HillsGLRenderer and",
+    "HillsOpenGLView, which are OpenGL and are deleted by the port; and the",
+    "Cocoa interface (MainController, PrefsController, URLTextField,",
+    "HillsScreensaverView, main).",
+    "This list should keep growing as hills is ported."
   ],
 
   "metric": "lines",
@@ -18,7 +34,10 @@
   "notify": true,
 
   "sources": [
-    "Source Code/Camera.m"
+    "Source Code/Camera.m",
+    "Source Code/HeightField.m",
+    "Source Code/HillsMatrix.c",
+    "Source Code/SkyDome.m"
   ],
 
   "tests": [
@@ -33,6 +52,6 @@
 
   "cxxflags": ["-std=c++17"],
   "cflags": [],
-  "frameworks": ["Foundation", "OpenGL"],
+  "frameworks": ["Foundation", "AppKit"],
   "linkflags": []
 }
