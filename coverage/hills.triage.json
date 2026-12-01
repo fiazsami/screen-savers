@@ -19,8 +19,8 @@
     "keeps rule_would_say when the rules disagree, so drift shows up in the diff."
   ],
   "counts": {
-    "testable as-is": 20,
-    "needs refactoring first": 9,
+    "testable as-is": 18,
+    "needs refactoring first": 11,
     "not worth testing": 12,
     "unclassified -- needs a human call": 0
   },
@@ -380,10 +380,15 @@
       "line": 202,
       "regions": 5,
       "uncovered_regions": 5,
-      "verdict": "A",
+      "verdict": "B",
       "rule": "a:pure",
-      "reason": "external linkage, deterministic, no global state, no API calls",
-      "set_by": "rule"
+      "reason": "cannot run in the test binary, which is compiled without ARC and whose drivers never release; blocked on ss-q1r.3, not on the code's shape",
+      "set_by": "human",
+      "decided": "2026-12-01",
+      "rule_would_say": {
+        "verdict": "A",
+        "rule": "a:pure"
+      }
     },
     {
       "id": "Source Code/HillsMatrix.c::HillsPerspective",
@@ -500,10 +505,15 @@
       "line": 209,
       "regions": 4,
       "uncovered_regions": 4,
-      "verdict": "A",
+      "verdict": "B",
       "rule": "a:pure",
-      "reason": "external linkage, deterministic, no global state, no API calls",
-      "set_by": "rule"
+      "reason": "cannot run in the test binary, which is compiled without ARC and whose drivers never release; blocked on ss-q1r.3, not on the code's shape",
+      "set_by": "human",
+      "decided": "2026-12-01",
+      "rule_would_say": {
+        "verdict": "A",
+        "rule": "a:pure"
+      }
     },
     {
       "id": "Source Code/SkyDome.m::SkyDomeColour",
