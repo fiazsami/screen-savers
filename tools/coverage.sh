@@ -110,35 +110,37 @@ run_one() {
 		python3 "$PARENT/tools/coverage_config.py" "$config" "$root" "$1"
 	}
 
-	sources=()
-	while IFS= read -r line; do
-		[ -n "$line" ] && sources+=("$line")
-	done < <(resolve sources)
+	# read_list <key>: the config's list for <key> into $list, one entry each.
+	#
+	# The lookup's status is checked, which a `done < <(resolve ...)` loop
+	# cannot do: a process substitution's exit status is thrown away. That
+	# matters now that an empty list is a legal answer -- a lookup that failed
+	# would otherwise look exactly like a config that asked for no flags, and
+	# the build would go ahead without them.
+	read_list() {
+		local out
+		if ! out=$(resolve "$1"); then
+			echo "coverage: $name could not read '$1' from its config" >&2
+			return 2
+		fi
+		list=()
+		while IFS= read -r line; do
+			[ -n "$line" ] && list+=("$line")
+		done <<< "$out"
+		return 0
+	}
 
-	tests=()
-	while IFS= read -r line; do
-		[ -n "$line" ] && tests+=("$line")
-	done < <(resolve tests)
+	read_list sources   || return 2; sources=(${list[@]+"${list[@]}"})
+	read_list tests     || return 2; tests=(${list[@]+"${list[@]}"})
+	read_list cflags    || return 2; cflags=(${list[@]+"${list[@]}"})
+	read_list cxxflags  || return 2; cxxflags=(${list[@]+"${list[@]}"})
+	read_list linkflags || return 2; linkflags=(${list[@]+"${list[@]}"})
 
-	cflags=()
-	while IFS= read -r line; do
-		[ -n "$line" ] && cflags+=("$line")
-	done < <(resolve cflags)
-
-	cxxflags=()
-	while IFS= read -r line; do
-		[ -n "$line" ] && cxxflags+=("$line")
-	done < <(resolve cxxflags)
-
-	linkflags=()
-	while IFS= read -r line; do
-		[ -n "$line" ] && linkflags+=("$line")
-	done < <(resolve linkflags)
-
+	read_list includes  || return 2
 	includes=()
-	while IFS= read -r line; do
-		[ -n "$line" ] && includes+=("-I$root/$line")
-	done < <(resolve includes)
+	for line in ${list[@]+"${list[@]}"}; do
+		includes+=("-I$root/$line")
+	done
 
 	if [ ${#sources[@]} -eq 0 ]; then
 		echo "coverage: $name config matched no source files" >&2
@@ -160,6 +162,12 @@ run_one() {
 
 		# Compile per file so each extension gets the right frontend: .m must not
 		# go through clang++, which would compile it as Objective-C++.
+		#
+		# The flag arrays are expanded as ${a[@]+"${a[@]}"} because a config may
+		# leave any of them empty, and under bash 3.2 with `set -u` a plain
+		# "${a[@]}" of an empty array is an unbound-variable error. hills, the
+		# only config with a .m source and no cflags, could not be measured at
+		# all until this was written that way.
 		objects=()
 		index=0
 		for src in "$@"; do
@@ -170,13 +178,13 @@ run_one() {
 			obj="$build/obj/$(printf '%03d' $index)_$(basename "$src").o"
 			case "$src" in
 				*.cpp|*.cc|*.cxx)
-					xcrun clang++ -c "${instrument[@]}" "${cxxflags[@]}" "${includes[@]}" -o "$obj" "$absolute" ;;
+					xcrun clang++ -c "${instrument[@]}" ${cxxflags[@]+"${cxxflags[@]}"} ${includes[@]+"${includes[@]}"} -o "$obj" "$absolute" ;;
 				*.mm)
-					xcrun clang++ -c -ObjC++ "${instrument[@]}" "${cxxflags[@]}" "${includes[@]}" -o "$obj" "$absolute" ;;
+					xcrun clang++ -c -ObjC++ "${instrument[@]}" ${cxxflags[@]+"${cxxflags[@]}"} ${includes[@]+"${includes[@]}"} -o "$obj" "$absolute" ;;
 				*.m)
-					xcrun clang -c -ObjC "${instrument[@]}" "${cflags[@]}" "${includes[@]}" -o "$obj" "$absolute" ;;
+					xcrun clang -c -ObjC "${instrument[@]}" ${cflags[@]+"${cflags[@]}"} ${includes[@]+"${includes[@]}"} -o "$obj" "$absolute" ;;
 				*.c)
-					xcrun clang -c "${instrument[@]}" "${cflags[@]}" "${includes[@]}" -o "$obj" "$absolute" ;;
+					xcrun clang -c "${instrument[@]}" ${cflags[@]+"${cflags[@]}"} ${includes[@]+"${includes[@]}"} -o "$obj" "$absolute" ;;
 				*)
 					echo "coverage: don't know how to compile $src" >&2; return 2 ;;
 			esac
@@ -188,7 +196,7 @@ run_one() {
 			index=$((index + 1))
 		done
 
-		if ! xcrun clang++ "${instrument[@]}" "${linkflags[@]}" -o "$build/tests" "${objects[@]}"; then
+		if ! xcrun clang++ "${instrument[@]}" ${linkflags[@]+"${linkflags[@]}"} -o "$build/tests" "${objects[@]}"; then
 			echo "coverage: $name failed to link" >&2
 			echo "coverage: undefined symbols usually mean a source needs a framework" >&2
 			echo "coverage: add it to \"frameworks\" in $config" >&2
