@@ -110,35 +110,37 @@ run_one() {
 		python3 "$PARENT/tools/coverage_config.py" "$config" "$root" "$1"
 	}
 
-	sources=()
-	while IFS= read -r line; do
-		[ -n "$line" ] && sources+=("$line")
-	done < <(resolve sources)
+	# read_list <key>: the config's list for <key> into $list, one entry each.
+	#
+	# The lookup's status is checked, which a `done < <(resolve ...)` loop
+	# cannot do: a process substitution's exit status is thrown away. That
+	# matters now that an empty list is a legal answer -- a lookup that failed
+	# would otherwise look exactly like a config that asked for no flags, and
+	# the build would go ahead without them.
+	read_list() {
+		local out
+		if ! out=$(resolve "$1"); then
+			echo "coverage: $name could not read '$1' from its config" >&2
+			return 2
+		fi
+		list=()
+		while IFS= read -r line; do
+			[ -n "$line" ] && list+=("$line")
+		done <<< "$out"
+		return 0
+	}
 
-	tests=()
-	while IFS= read -r line; do
-		[ -n "$line" ] && tests+=("$line")
-	done < <(resolve tests)
+	read_list sources   || return 2; sources=(${list[@]+"${list[@]}"})
+	read_list tests     || return 2; tests=(${list[@]+"${list[@]}"})
+	read_list cflags    || return 2; cflags=(${list[@]+"${list[@]}"})
+	read_list cxxflags  || return 2; cxxflags=(${list[@]+"${list[@]}"})
+	read_list linkflags || return 2; linkflags=(${list[@]+"${list[@]}"})
 
-	cflags=()
-	while IFS= read -r line; do
-		[ -n "$line" ] && cflags+=("$line")
-	done < <(resolve cflags)
-
-	cxxflags=()
-	while IFS= read -r line; do
-		[ -n "$line" ] && cxxflags+=("$line")
-	done < <(resolve cxxflags)
-
-	linkflags=()
-	while IFS= read -r line; do
-		[ -n "$line" ] && linkflags+=("$line")
-	done < <(resolve linkflags)
-
+	read_list includes  || return 2
 	includes=()
-	while IFS= read -r line; do
-		[ -n "$line" ] && includes+=("-I$root/$line")
-	done < <(resolve includes)
+	for line in ${list[@]+"${list[@]}"}; do
+		includes+=("-I$root/$line")
+	done
 
 	if [ ${#sources[@]} -eq 0 ]; then
 		echo "coverage: $name config matched no source files" >&2
