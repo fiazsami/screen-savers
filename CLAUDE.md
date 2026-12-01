@@ -357,12 +357,13 @@ denominators before reading the percentages:
 | --- | --- | --- |
 | helios | 987 regions | the shared C++ core only -- excludes `Helios.cpp`, `rsText`, `HeliosView.mm` |
 | hyperspace | **lines**; measure it with `tools/coverage.sh --json <dir> hyperspace` (the baseline's `count` can lag, ss-8hh) | not restated here: `coverage/hyperspace.json`'s `_scope` block says what is in scope and why the `Hyperspace/` sources and `HyperspaceView.mm` it leaves out are outside it |
-| hills | **31 regions** | `Source Code/Camera.m` alone; everything else is GL or Cocoa |
+| hills | **416 lines** | the camera, the terrain mesh, the sky dome and their matrices -- the files the first port step (hills#13) left with no drawing call. `Scene.m`, the renderer and all of the Cocoa interface are still outside; `coverage/hills.json`'s `_scope` block says why |
 
 So driving helios to 100% would still leave the actual screen saver untested,
-because it is not in the denominator. And **hills' 100% is a scope artifact, not
-an achievement** -- its coverage is blocked on its port, not the other way
-round. hills is the clearest case of the two goals being mutually enabling
+because it is not in the denominator. And **hills' percentage was a scope
+artifact for as long as it measured one file** -- its coverage was blocked on
+its port, not the other way round, and the port's first step quadrupled the
+denominator while the percentage moved by a tenth of a point. hills is the clearest case of the two goals being mutually enabling
 rather than sequential.
 
 The practical rule: **when a port makes a file testable, move it into that
