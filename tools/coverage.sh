@@ -160,6 +160,12 @@ run_one() {
 
 		# Compile per file so each extension gets the right frontend: .m must not
 		# go through clang++, which would compile it as Objective-C++.
+		#
+		# The flag arrays are expanded as ${a[@]+"${a[@]}"} because a config may
+		# leave any of them empty, and under bash 3.2 with `set -u` a plain
+		# "${a[@]}" of an empty array is an unbound-variable error. hills, the
+		# only config with a .m source and no cflags, could not be measured at
+		# all until this was written that way.
 		objects=()
 		index=0
 		for src in "$@"; do
@@ -170,13 +176,13 @@ run_one() {
 			obj="$build/obj/$(printf '%03d' $index)_$(basename "$src").o"
 			case "$src" in
 				*.cpp|*.cc|*.cxx)
-					xcrun clang++ -c "${instrument[@]}" "${cxxflags[@]}" "${includes[@]}" -o "$obj" "$absolute" ;;
+					xcrun clang++ -c "${instrument[@]}" ${cxxflags[@]+"${cxxflags[@]}"} ${includes[@]+"${includes[@]}"} -o "$obj" "$absolute" ;;
 				*.mm)
-					xcrun clang++ -c -ObjC++ "${instrument[@]}" "${cxxflags[@]}" "${includes[@]}" -o "$obj" "$absolute" ;;
+					xcrun clang++ -c -ObjC++ "${instrument[@]}" ${cxxflags[@]+"${cxxflags[@]}"} ${includes[@]+"${includes[@]}"} -o "$obj" "$absolute" ;;
 				*.m)
-					xcrun clang -c -ObjC "${instrument[@]}" "${cflags[@]}" "${includes[@]}" -o "$obj" "$absolute" ;;
+					xcrun clang -c -ObjC "${instrument[@]}" ${cflags[@]+"${cflags[@]}"} ${includes[@]+"${includes[@]}"} -o "$obj" "$absolute" ;;
 				*.c)
-					xcrun clang -c "${instrument[@]}" "${cflags[@]}" "${includes[@]}" -o "$obj" "$absolute" ;;
+					xcrun clang -c "${instrument[@]}" ${cflags[@]+"${cflags[@]}"} ${includes[@]+"${includes[@]}"} -o "$obj" "$absolute" ;;
 				*)
 					echo "coverage: don't know how to compile $src" >&2; return 2 ;;
 			esac
@@ -188,7 +194,7 @@ run_one() {
 			index=$((index + 1))
 		done
 
-		if ! xcrun clang++ "${instrument[@]}" "${linkflags[@]}" -o "$build/tests" "${objects[@]}"; then
+		if ! xcrun clang++ "${instrument[@]}" ${linkflags[@]+"${linkflags[@]}"} -o "$build/tests" "${objects[@]}"; then
 			echo "coverage: $name failed to link" >&2
 			echo "coverage: undefined symbols usually mean a source needs a framework" >&2
 			echo "coverage: add it to \"frameworks\" in $config" >&2
